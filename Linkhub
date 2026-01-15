@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LinkHub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ================= AUTH SCREEN ================= -->
+<div id="auth-screen" class="screen active">
+  <div class="card">
+    <h2>Welcome</h2>
+    <input id="username" placeholder="Username">
+    <input id="email" placeholder="Email" type="email">
+    <input id="password" placeholder="Password" type="password">
+    <button onclick="signup()">Sign Up</button>
+    <button class="secondary" onclick="login()">Login</button>
+  </div>
+</div>
+
+<!-- ================= MAIN SCREEN ================= -->
+<div id="main-screen" class="screen">
+
+  <!-- PK / LIVE buttons -->
+  <div class="pk-live-container">
+    <button class="pk-btn" onclick="startPK()">PK</button>
+    <button class="live-btn" onclick="startLive()">LIVE</button>
+  </div>
+
+  <main>
+    <!-- FOR YOU FEED -->
+    <div class="feed-container" id="for-you-container">
+      <div id="for-you-feed" class="feed"></div>
+    </div>
+
+    <!-- FOLLOWING FEED -->
+    <div class="feed-container" id="following-container">
+      <div class="feed"></div>
+    </div>
+
+    <!-- NOTES FEED -->
+    <div class="feed-container notes-page" id="notes-container">
+      <div id="notes-feed"></div>
+      <div class="notes-plus-btn" onclick="toggleNotesKeyboard()">＋</div>
+      <div class="notes-keyboard">
+        <input class="notes-input" placeholder="Write a note..." onkeydown="postNote(event)">
+      </div>
+    </div>
+  </main>
+
+  <!-- NAVIGATION -->
+  <div id="bottom-nav">
+    <div class="nav-item" onclick="switchTab('for-you')">For You</div>
+    <div class="nav-item" onclick="switchTab('following')">Following</div>
+    <div class="nav-item add-post" onclick="addShort()">＋</div>
+    <div class="nav-item" onclick="switchTab('notes')">Notes</div>
+    <div class="nav-item" onclick="openProfile()">Profile</div>
+  </div>
+</div>
+
+<!-- ================= PROFILE SCREEN ================= -->
+<div id="profile-page" class="screen">
+  <button onclick="goBack()">← Back</button>
+  <h2 id="profile-username">User</h2>
+</div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script src="script.js"></script>
+</body>
+</html>
+
+/* ================= GLOBAL ================= */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  background: #0f0c1b;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* ================= SCREENS ================= */
+.screen {
+  display: none;
+  width: 100vw;
+  height: 100vh;
+}
+
+.screen.active {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ================= AUTH ================= */
+.card {
+  margin: auto;
+  background: #16132a;
+  padding: 20px;
+  border-radius: 14px;
+  width: 90%;
+  max-width: 360px;
+  text-align: center;
+}
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: none;
+}
+
+button {
+  background: #7f5cff;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ================= MAIN ================= */
+main {
+  flex: 1;
+  position: relative;
+  padding-bottom: 64px; /* nav height */
+}
+
+/* ================= FEED ================= */
+.feed-container {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.feed {
+  height: 100%;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+}
+
+.feed::-webkit-scrollbar {
+  display: none;
+}
+
+.short-card {
+  position: relative;
+  height: calc(100vh - 64px);
+  scroll-snap-align: start;
+}
+
+.short-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ================= CAPTION ================= */
+.caption {
+  position: absolute;
+  bottom: 90px;
+  left: 14px;
+  max-width: 70%;
+  font-size: 14px;
+}
+
+/* ================= VIDEO ACTIONS ================= */
+.short-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 10;
+}
+
+.short-actions button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.short-actions span {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* ================= PK / LIVE ================= */
+.pk-live-container {
+  position: fixed;
+  top: 80px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 2600;
+}
+
+.pk-btn,
+.live-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+}
+
+.pk-btn { background: #f472b6; }  /* pink */
+.live-btn { background: #34d399; } /* green */
+
+/* ================= NAV ================= */
+#bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 64px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background: #151225;
+  z-index: 3000;
+}
+
+.nav-item {
+  font-size: 14px;
+}
+
+.add-post {
+  font-size: 28px;
+}
+
+/* ================= NOTES PAGE ================= */
+.notes-page {
+  background: #0f0c1b;
+}
+
+#notes-feed {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  height: 100%;
+}
+
+/* ================= NOTES POSTS ================= */
+.note-card {
+  background: #16132a;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #fff;
+}
+
+.note-header {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.note-content {
+  font-size: 14px;
+}
+
+.note-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.note-actions button {
+  background: rgba(0,0,0,0.45);
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ================= NOTES (+) BUTTON ================= */
+.notes-plus-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 88px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #a78bfa;
+  color: #000;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2600;
+  transition: bottom 0.25s ease;
+}
+
+.notes-plus-btn.keyboard-open {
+  bottom: 200px; /* moves above keyboard */
+}
+
+/* ================= NOTES KEYBOARD ================= */
+.notes-keyboard {
+  position: fixed;
+  bottom: 64px;
+  left: 0;
+  width: 100%;
+  background: #1b1736;
+  padding: 12px;
+  z-index: 2500;
+  display: none;
+}
+
+.notes-input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 20px;
+  border: none;
+}
+
+/* ================= PROFILE ================= */
+#profile-page {
+  padding: 20px;
+}
+
+#profile-username {
+  margin-top: 12px;
+  font-size: 20px;
+}
+
+// ================= FIREBASE CONFIG =================
+const firebaseConfig = {
+  apiKey: "AIzaSyDdWbk55lrjkmWsmHCyFhBTG5F60FLBonQ",
+  authDomain: "linkhub-3f54c.firebaseapp.com",
+  projectId: "linkhub-3f54c",
+  storageBucket: "linkhub-3f54c.appspot.com",
+  messagingSenderId: "831133154894",
+  appId: "1:831133154894:web:9ba52f495abfc3b5c48d1f",
+  databaseURL: "https://linkhub-3f54c-default-rtdb.firebaseio.com"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+let currentUser = null;
+let currentTab = "for-you";
+let notesKeyboardOpen = false;
+let videos = JSON.parse(localStorage.getItem("videos")) || [];
+videos = videos.map(v=>({...v, createdAt:v.createdAt||Date.now()}));
+localStorage.setItem("videos",JSON.stringify(videos));
+const stats = {};
+
+// ================= AUTH =================
+function signup(){
+  const usernameInput = document.getElementById("username").value.trim() || "User";
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if(!email || !password){
+    alert("Email and password required");
+    return;
+  }
+
+  auth.createUserWithEmailAndPassword(email,password)
+    .then(userCredential=>{
+      currentUser = usernameInput;
+      auth.currentUser.updateProfile({displayName:usernameInput});
+      show("main-screen");
+      switchTab("for-you");
+      loadNotes();
+    })
+    .catch(err=>alert(err.message));
+}
+
+function login(){
+  const usernameInput = document.getElementById("username").value.trim() || "User";
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if(!email || !password){
+    alert("Email and password required");
+    return;
+  }
+
+  auth.signInWithEmailAndPassword(email,password)
+    .then(userCredential=>{
+      currentUser = auth.currentUser.displayName || usernameInput;
+      show("main-screen");
+      switchTab("for-you");
+      loadNotes();
+    })
+    .catch(err=>alert(err.message));
+}
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+// ================= TABS =================
+function switchTab(tab){
+  currentTab = tab;
+  ["for-you","following","notes"].forEach(t=>{
+    const c=document.getElementById(t+"-container");
+    if(c) c.style.display=t===tab?"block":"none";
+  });
+
+  const plusBtn=document.querySelector(".notes-plus-btn");
+  const keyboard=document.querySelector(".notes-keyboard");
+  const pkLive=document.querySelector(".pk-live-container");
+
+  if(tab==="notes"){
+    if(plusBtn) plusBtn.style.display="flex";
+    if(pkLive) pkLive.style.display="none";
+  } else {
+    if(plusBtn) plusBtn.style.display="none";
+    if(keyboard) keyboard.style.display="none";
+    if(pkLive) pkLive.style.display="flex";
+  }
+
+  if(tab==="for-you") loadFeed();
+}
+
+// ================= FEED =================
+function loadFeed(){
+  const feed=document.getElementById("for-you-feed");
+  feed.innerHTML="";
+  [...videos].sort((a,b)=>b.createdAt-a.createdAt).forEach(v=>{
+    if(!stats[v.src]) stats[v.src]={likes:0,comments:0,saves:0,reposts:0,liked:false};
+    const s=stats[v.src];
+    const card=document.createElement("div");
+    card.className="short-card";
+    card.innerHTML=`
+      <video class="short-video" src="${v.src}" muted loop playsinline></video>
+      <div class="caption">${v.caption||""}</div>
+      <div class="short-actions">
+        <button onclick="toggleLike('${v.src}')">❤️<span>${s.likes}</span></button>
+        <button onclick="openComments('${v.src}')">💬<span>${s.comments}</span></button>
+        <button onclick="toggleSave('${v.src}')">🔖<span>${s.saves}</span></button>
+        <button onclick="toggleRepost('${v.src}')">🔁<span>${s.reposts}</span></button>
+        <button onclick="share('${v.src}')">↗</button>
+      </div>
+    `;
+    feed.appendChild(card);
+  });
+  autoplay(feed);
+}
+
+// ================= ADD SHORT =================
+function addShort(){
+  const i=document.createElement("input");
+  i.type="file"; i.accept="video/*";
+  i.onchange=e=>{
+    const file=e.target.files[0];
+    const url=URL.createObjectURL(file);
+    const caption=prompt("Add a caption for your video")||"";
+    videos.push({src:url,caption,createdAt:Date.now()});
+    localStorage.setItem("videos",JSON.stringify(videos));
+    loadFeed();
+  };
+  i.click();
+}
+
+// ================= AUTOPLAY =================
+function autoplay(feed){
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>e.isIntersecting?e.target.play():e.target.pause());
+  },{threshold:0.7});
+  feed.querySelectorAll("video").forEach(v=>obs.observe(v));
+}
+
+// ================= NOTES =================
+function toggleNotesKeyboard(){
+  const keyboard=document.querySelector(".notes-keyboard");
+  const plusBtn=document.querySelector(".notes-plus-btn");
+  if(!keyboard||!plusBtn) return;
+  notesKeyboardOpen?(
+    keyboard.style.display="none",
+    plusBtn.classList.remove("keyboard-open")
+  ):(
+    keyboard.style.display="block",
+    plusBtn.classList.add("keyboard-open")
+  );
+  notesKeyboardOpen=!notesKeyboardOpen;
+}
+
+function postNote(e){
+  if(e.key!=="Enter") return;
+  const input=e.target;
+  const text=input.value.trim();
+  if(!text) return;
+
+  const noteRef=db.ref("notes").push();
+  noteRef.set({text,user:currentUser,timestamp:Date.now()});
+  input.value="";
+  toggleNotesKeyboard();
+}
+
+// Restore full notes functionality
+function loadNotes(){
+  const notesFeed=document.getElementById("notes-feed");
+  notesFeed.innerHTML="";
+  db.ref("notes").orderByChild("timestamp").on("value",snapshot=>{
+    notesFeed.innerHTML="";
+    const data=snapshot.val();
+    if(!data) return;
+    Object.values(data).reverse().forEach(n=>{
+      addNotePost(n.text,n.user);
+    });
+  });
+}
+
+function addNotePost(text,userParam){
+  const notesFeed=document.getElementById("notes-feed");
+  const card=document.createElement("div");
+  card.className="note-card";
+  card.innerHTML=`
+    <div class="note-header">@${userParam}</div>
+    <div class="note-content">${text}</div>
+    <div class="note-actions">
+      <button onclick="toggleNoteLike(this)">♥<span>0</span></button>
+      <button onclick="openNoteComments(this)">💬<span>0</span></button>
+      <button onclick="saveNote(this)">🔖</button>
+    </div>
+  `;
+  notesFeed.prepend(card);
+}
+
+function toggleNoteLike(btn){
+  const span=btn.querySelector("span");
+  let count=parseInt(span.textContent);
+  btn.classList.contains("liked")?(count--,btn.classList.remove("liked")):(count++,btn.classList.add("liked"));
+  span.textContent=count;
+}
+
+function openNoteComments(btn){ alert("Comments coming soon!"); }
+function saveNote(btn){ alert("Saved!"); }
+
+// ================= VIDEO ACTIONS =================
+function toggleLike(src){ const s=stats[src]; s.liked=!s.liked; s.likes+=s.liked?1:-1; loadFeed(); }
+function toggleSave(src){ stats[src].saves++; loadFeed(); }
+function toggleRepost(src){ stats[src].reposts++; loadFeed(); }
+function share(src){ alert("Shared!"); }
+
+function openComments(src){
+  const modal=document.createElement("div");
+  modal.className="comment-modal";
+  modal.innerHTML=`
+    <div class="comment-header">Comments</div>
+    <div class="comment-list"></div>
+    <div class="comment-input">
+      <input placeholder="Add comment" onkeydown="postComment(event,'${src}',this)">
+    </div>`;
+  document.body.appendChild(modal);
+}
+
+function postComment(e,src,input){ if(e.key==="Enter"&&input.value){ stats[src].comments++; document.querySelector(".comment-modal").remove(); loadFeed(); }}
+
+// ================= PROFILE =================
+function openProfile(){ show("profile-page"); document.getElementById("profile-username").textContent=currentUser; }
+function goBack(){ show("main-screen"); }
+
+// ================= PK / LIVE =================
+function startPK(){ alert("PK coming soon"); }
+function startLive(){ alert("LIVE coming soon"); }
